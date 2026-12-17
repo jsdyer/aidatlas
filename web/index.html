@@ -1,40 +1,94 @@
 <!doctype html>
-<html lang="en-CA" data-theme="forest">
+<html lang="en-CA" data-theme="atlas">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>{{TITLE}} · CoolCode</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Canadian foreign aid by country and project | Aid Atlas · CoolCode</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
 </head>
 <body data-tool-id="{{TOOL_ID}}">
   <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
+  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions</a></header>
   <main id="main">
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
-    {{COMMITMENTS}}
-    <section aria-labelledby="example-title">
-      <h2 id="example-title">Remove duplicate lines</h2>
-      <p>Edit the city names or paste your own list, one item per line. The first copy of each line keeps its place.</p>
-      <p id="status" role="status" aria-live="polite">3 unique lines. 1 duplicate removed.</p>
-      <div class="panels">
-        <div><label for="input">Original lines</label><textarea id="input" rows="5" maxlength="100000" spellcheck="false" placeholder="Paste one item per line">Halifax
-Langley
-Halifax
-Vancouver</textarea></div>
-        <div><label for="output">Cleaned lines</label><textarea id="output" rows="5" readonly spellcheck="false">Halifax
-Langley
-Vancouver</textarea></div>
+    <div class="lead">
+      <h1><svg viewBox="0 0 50 50" aria-hidden="true" width="50" height="50"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="25" r="23"/><path d="M2 25H48M25 2V48M7 11Q25 20 43 11M7 39Q25 30 43 39"/><ellipse cx="25" cy="25" rx="12" ry="23"/></g><circle cx="36" cy="15" r="6" fill="#ed733d" stroke="#fdfaf2" stroke-width="2"/></svg>{{TITLE}}</h1>
+      <div><p class="intro">{{DESCRIPTION}}</p>
+        {{COMMITMENTS}}
       </div>
-      <div class="actions"><button id="sample" type="button">Restore example</button><button id="clear" type="button">Clear</button><button id="copy" type="button" hidden>Copy result</button></div>
-      <noscript><p>This tool needs JavaScript to process your text. The source is available above.</p></noscript>
-    </section>
+    </div>
+    <p id="loading" role="status">Loading the Canadian aid project index…</p>
+    <noscript>This map and project list need JavaScript. You can also use the <a href="https://w05.international.gc.ca/projectbrowser-banqueprojets/filter-filtre?lang=eng">government’s Project Browser</a>.</noscript>
+    <div id="workspace" hidden>
+      <div class="filters">
+        <label>Search projects<input maxlength="140" id="query" type="search" placeholder="Title, partner, ID or keyword"></label>
+        <label>Country or region<select id="place"><option value="">All places</option><option value="shared">Multiple places</option></select></label>
+        <label>Purpose<select id="sector"><option value="">All purposes</option></select></label>
+        <label>Calendar year<select id="year"><option value="">All years</option></select></label>
+        <button id="clear">Clear all</button>
+      </div>
+      <div class="shortcuts"><div id="examples">Try</div><a id="jump" href="#report">See projects ↓</a></div>
+      <section id="chart" aria-label="Canadian aid by place">
+        <div class="topline">
+          <div><p id="kicker"></p><h2 id="summary"></h2><p id="split"></p></div>
+          <div class="switch" aria-label="Map measure" role="group"><button id="paid">Paid out</button><button id="committed">Committed</button></div>
+        </div>
+        <div class="visual">
+          <div>
+            <svg id="earth" viewBox="0 0 3600 1500" role="img" aria-labelledby="mapcaption" aria-describedby="legend">
+              <defs><pattern id="grid" width="300" height="300" patternUnits="userSpaceOnUse"><path d="M300 0H0V300" fill="none" stroke="#294864" stroke-width="5"/></pattern></defs>
+              <rect width="3600" height="1500" fill="url(#grid)"/>
+            </svg>
+            <div id="tip" hidden></div>
+            <div id="legend"></div>
+          </div>
+          <div class="ranking">
+            <div class="apart"><h3 id="ranktitle">Top countries</h3><button id="regions">Show regions</button></div>
+            <div id="ranks"></div>
+            <button id="expand" aria-controls="ranks">View full ranking</button>
+          </div>
+        </div>
+        <p id="mapcaption"></p>
+      </section>
+      <details id="history">
+        <summary>Compare yearly payments and commitments</summary>
+        <p id="historyScope"></p>
+        <div class="scroll"><table>
+          <thead><tr><th>Calendar year</th><th>Paid out, net</th><th>Committed</th></tr></thead>
+          <tbody id="years"></tbody>
+        </table></div>
+      </details>
+      <div id="report" tabindex="-1">
+        <div class="apart">
+          <h2 id="results" role="status"></h2>
+          <div><button id="share">Copy link</button> <button id="download">CSV ↓</button></div>
+        </div>
+        <p id="scope"></p>
+        <p id="shareStatus" role="status"></p>
+        <div id="projects"></div>
+        <div id="paging"><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div>
+      </div>
+    </div>
+    <details id="notes">
+      <summary>Where these numbers come from</summary>
+      <p id="edition"></p>
+      <p>Each project is one Global Affairs Canada activity in the <a href="https://bulk-data.iatistandard.org/">International Aid Transparency Initiative</a> files. Other Canadian aid providers are outside this collection. Earlier years have limited coverage. The latest year may be incomplete and past entries can change.</p>
+      <p>A commitment is an obligation to provide funds. A disbursement is money released, often to an implementing partner. Negative amounts reduce the total. Neither figure measures results in the community. Subtracting one from the other cannot reliably tell you what remains owing.</p>
+      <p>Each project counts once. The map and rankings use projects with one listed place. Regional entries are separate from countries. The place and purpose filters include projects that list your selection, even at a rounded 0% share. All amounts are for whole projects. A dash means no matching transaction.</p>
+      <p id="unknown"></p>
+      <p><a href="./data/manifest.json">Import checks and source files</a> · <a href="https://open.canada.ca/data/en/dataset/2f7e22f0-88f6-430c-9723-547043f898ad">Government dataset</a>. Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>. Map from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Simplified borders and small islands may be omitted. Labels from <a href="https://codelists.codeforiati.org/">Code for IATI</a>.</p>
+      <p>Search and downloads run in this tab. Copied links include your filters in the address fragment. External links open the named service with the displayed project ID or partner where indicated.</p>
+    </details>
     <!-- common-use-links -->
-    <aside aria-label="Privacy"><strong>Stays on your device.</strong> The browser processes your text in this tab. Reloading clears it.</aside>
   </main>
-  <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
+  <dialog id="detail" aria-labelledby="projectname">
+    <div class="apart"><small id="identity"></small><button id="close">Close ×</button></div>
+    <h2 id="projectname"></h2>
+    <div id="story"></div>
+  </dialog>
+  <footer>By Jeffrey Dyer · <a href="https://coolcode.ca/">CoolCode</a> · {{ISSUE_LINK}}</footer>
 </body>
 </html>

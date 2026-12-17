@@ -1,16 +1,44 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "aidatlas",
+  "title": "Aid Atlas",
+  "description": "Explore Canadian international aid by country, year or project. See what Global Affairs Canada committed and when funds were paid out.",
+  "category": "disclosures",
+  "tags": [
+    "foreign aid",
+    "international assistance",
+    "development projects",
+    "Global Affairs Canada",
+    "IATI",
+    "humanitarian aid",
+    "country",
+    "payments",
+    "map"
+  ],
+  "icon": "map",
+  "url": "/aidatlas/",
+  "source": "https://github.com/jsdyer/aidatlas",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "snapshot",
+    "detail": "Global Affairs Canada publishes project commitments and disbursements through the International Aid Transparency Initiative.",
+    "cadence": "Weekly",
+    "probes": [
+      {
+        "label": "Canadian aid projects checked",
+        "url": "https://coolcode.ca/aidatlas/data/manifest.json",
+        "path": [
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "project_count"
+          ],
+          "unit": "IATI activities"
+        },
+        "count": 8927,
+        "value": "2026-12-17"
+      }
+    ]
   }
 }

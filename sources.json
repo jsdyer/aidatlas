@@ -1,0 +1,10 @@
+{
+  "index": "https://bulk-data.iatistandard.org/datasets-minimal",
+  "datasets": ["gac-amc-4a", "gac-amc-4b", "gac-amc-act_2", "gac-amc-act_3", "gac-amc-act_4", "gac-amc-act_4c"],
+  "minimumProjects": 8000,
+  "minimumTransactions": 45000,
+  "minimumKeptFraction": 0.99,
+  "maxDownloadMiB": 60,
+  "maxAgeDays": 14,
+  "maxXmlMiB": 450
+}

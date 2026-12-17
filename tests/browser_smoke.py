@@ -1,16 +1,14 @@
-"""Exercise the built starter at a project subpath in Chromium."""
+"""End-to-end checks with all external requests blocked."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
 from pathlib import Path
 import shutil
 import tempfile
-import sys
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from build import build
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -19,75 +17,93 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def main():
-    screenshots = ROOT / "browser-checks"
+    screenshots = ROOT / 'browser-checks'
     screenshots.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory() as temporary:
-        shutil.copytree(ROOT / "dist", Path(temporary) / "example-tool")
-        example = Path(temporary) / "preset-fixture"
-        example.mkdir()
-        shutil.copytree(ROOT / "web", example / "web")
-        shutil.copytree(ROOT / "examples/common-pages", example / "common-pages")
-        for name in ("tool.json", "README.md"):
-            shutil.copyfile(ROOT / name, example / name)
-        build(example)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=temporary))
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(ROOT / 'dist', Path(tmp) / 'aidatlas')
+        server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=tmp))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch()
-                page = browser.new_page(viewport={"width": 1280, "height": 1000})
-                errors = []
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").input_value() == "Halifax\nLangley\nHalifax\nVancouver"
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert "1 duplicate removed" in page.locator("#status").inner_text()
-                page.locator("#input").fill('<img src=x onerror="alert(1)">\n<img src=x onerror="alert(1)">')
-                assert page.locator("#output").input_value() == '<img src=x onerror="alert(1)">'
-                assert page.locator("img").count() == 0
-                page.locator("#clear").click()
-                assert page.locator("#output").input_value() == ""
-                assert "Paste one item per line" in page.locator("#status").inner_text()
-                page.locator("#sample").click()
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").bounding_box()["y"] < 844
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
-                page.goto(f"http://127.0.0.1:{server.server_port}/preset-fixture/dist/remove-duplicate-cities/")
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.locator("#input").fill("Surrey\nSurrey\nOttawa")
-                assert page.locator("#output").input_value() == "Surrey\nOttawa"
-                page.get_by_role("button", name="Restore example").click()
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                for mode in ("light", "dark"):
-                    page.emulate_media(color_scheme=mode)
-                    for theme in ("forest", "clay", "orchid", "lagoon", "cobalt"):
-                        ratios = page.evaluate("""theme => {
-                          document.documentElement.dataset.theme = theme;
-                          function luminance(rgb) {
-                            const values = rgb.match(/[0-9]+/g).slice(0,3).map(n => n/255)
-                              .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
-                            return .2126*values[0]+.7152*values[1]+.0722*values[2];
-                          }
-                          return [['body','body'],['#status','section'],['#input','#input'],['#sample','#sample']]
-                            .map(([fg,bg]) => {
-                              const a=luminance(getComputedStyle(document.querySelector(fg)).color);
-                              const b=luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
-                              return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-                            });
-                        }""", theme)
-                        assert min(ratios) >= 4.5, (theme, mode, ratios)
-                assert not errors, errors
+            with sync_playwright() as driver:
+                browser = driver.chromium.launch(executable_path=os.getenv('CHROME_BIN') or None,
+                                                 args=['--no-sandbox'] if os.getenv('CHROME_BIN') else [])
+                page = browser.new_page(viewport={'width':1340, 'height':990})
+                errors, outbound = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                url = f'http://127.0.0.1:{server.server_port}/aidatlas/'
+
+                def local(route):
+                    if route.request.url.endswith('/assets/tool-metrics.js'):
+                        return route.fulfill(content_type='application/javascript', body='')
+                    if route.request.url.startswith(url):
+                        return route.continue_()
+                    outbound.append(route.request.url)
+                    route.abort()
+
+                page.route('**/*',local)
+                page.goto(url)
+                expect(page.locator('#workspace')).to_be_visible(timeout=10000)
+                assert page.locator('#earth path.pickable').count() > 100
+                assert page.locator('#ranks button').count() > 0
+                page.screenshot(path=screenshots/'desktop.png')
+                page.locator('#history summary').click()
+                page.locator('#years button').first.click()
+                assert page.locator('#year').input_value()
+                page.locator('#clear').click()
+                page.locator('#expand').click()
+                expect(page.locator('#expand')).to_have_attribute('aria-expanded','true')
+                page.locator('#regions').click()
+                expect(page.locator('#ranktitle')).to_have_text('Top regions')
+                page.locator('#ranks button').first.click()
+                assert len(page.locator('#place').input_value()) == 3
+                page.locator('#clear').click()
+                page.locator('#committed').click()
+                expect(page.locator('#summary')).to_contain_text('committed')
+                page.locator('#earth [data-code="UA"]').dispatch_event('click')
+                expect(page.locator('#place')).to_have_value('UA')
+                expect(page.locator('#results')).to_contain_text('Ukraine')
+                page.locator('#next').click()
+                expect(page.locator('#page')).to_contain_text('2 of')
+                page.locator('#clear').click()
+                page.locator('#query').fill('<img src=x onerror=alert(1)>')
+                expect(page.locator('#results')).to_contain_text('No projects')
+                expect(page.locator('img')).to_have_count(0)
+                page.locator('#query').fill('P002365004')
+                with page.expect_download() as download:
+                    page.locator('#download').click()
+                csv = download.value.path().read_text(encoding='utf-8-sig')
+                assert 'CA-3-P002365004' in csv
+                page.set_viewport_size({'width':390, 'height':844})
+                page.goto(url)
+                expect(page.locator('#workspace')).to_be_visible()
+                page.screenshot(path=screenshots/'mobile.png')
+                assert page.locator('#summary').bounding_box()['y'] < 760
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.locator('#examples button').filter(has_text='Egypt').first.click()
+                expect(page.locator('#detail')).to_be_visible()
+                expect(page.locator('#story')).to_contain_text('UN Women')
+                assert 'granttrail/#q=UN%20Women' in page.locator('#story a').last.get_attribute('href')
+                page.screenshot(path=screenshots/'project.png')
+                page.keyboard.press('Escape')
+                expect(page.locator('#detail')).not_to_be_visible()
+                page.goto(url+'#project=P002365004')
+                expect(page.locator('#detail')).to_be_visible()
+                page.locator('#close').click()
+                page.locator('#sector').select_option('140')
+                expect(page.locator('#results')).not_to_contain_text('No projects')
+                for width in [320, 740, 980]:
+                    page.set_viewport_size({'width':width,'height':800})
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+                assert not errors and not outbound,(errors,outbound)
+                page.route('**/data/projects.json',lambda route: route.fulfill(json=[]))
+                page.reload()
+                expect(page.locator('#loading')).to_contain_text('Could not verify')
+                expect(page.locator('#workspace')).to_be_hidden()
                 browser.close()
-            print("Browser checks passed: project subpath, sample, clear, safe text and mobile layout")
+            print('Passed desktop and mobile, map, regional, dialog, CSV, link, malformed data and privacy tests.')
         finally:
             server.shutdown()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

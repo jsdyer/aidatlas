@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {indexProjects, byYear, select, rowsCSV, totals} from '../web/model.mjs';
+import {grantLinks, indexProjects, byYear, select, rowsCSV, totals} from '../web/model.mjs';
 
 const get = path => JSON.parse(fs.readFileSync(new URL('../web/'+path, import.meta.url)));
 const ref = get('reference.json'), projects = get('data/projects.json'), meta = get('data/manifest.json');
@@ -62,4 +62,16 @@ test('CSV protects formulas, quotes commas and preserves signed amounts and blan
   const csv=rowsCSV([row],'2025',ref,'2026-01-01');
   assert.match(csv, /"'\s=SUM\(""x"",1\)","'@external"/);
   assert.ok(csv.endsWith('"","-2.87"\r\n'));
+});
+
+test('Partner handoffs exclude placeholders and use the reviewed Grant Trail overlap', () => {
+  for (const value of ['','Uncoded',' unCODED ']) assert.deepEqual(grantLinks(value,[value]),[]);
+  const list=get('config.json').grantTrail;
+  assert.ok(list.includes('McGill University'));
+  assert.equal(grantLinks('CARE Canada',list).length,1);
+  assert.equal(new URL(grantLinks('CARE Canada',list)[0][1]).searchParams.get('search_text'),'"CARE Canada"');
+  assert.ok(grantLinks('McGill University',list)[0][1].endsWith('#q=McGill%20University'));
+  assert.ok(grantLinks('Catalyste+',list)[0][1].endsWith('Catalyste%2B'));
+  const {rows}=select(catalogue.items,{query:'partner:McGill University'});
+  assert.ok(rows.length>1 && rows.every(r=>r.p.partner==='McGill University'));
 });

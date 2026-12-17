@@ -1,4 +1,4 @@
-import {indexProjects, byYear, areaName, groupName, purpose, select, totals, rowsCSV, undated} from './model.mjs';
+import {grantLinks, namedPartner, indexProjects, byYear, areaName, groupName, purpose, select, totals, rowsCSV, undated} from './model.mjs';
 
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls) => {
@@ -78,7 +78,8 @@ async function load() {
   $('edition').textContent = 'Global Affairs Canada edition of '+fmtDate(meta.edition)+'. Checked '+fmtDate(meta.checked_at)+
     ' UTC. '+commas(meta.project_count)+' activities and '+commas(meta.transaction_count)+' transactions across '+meta.sources.length+' files.';
   $('unknown').textContent = commas(meta.undated)+' transactions dated 1900-01-01 are treated as undated and included only in All years. '+
-    commas(meta.missing_partner)+' activities have no named implementing partner.';
+    commas(meta.missing_partner)+' activities leave the partner blank. '+
+    commas(projects.filter(p=>p.partner && !namedPartner(p.partner)).length)+' list “Uncoded” instead of a name.';
   const paths = ref.paths.map(([code,d]) => {
     const path = svg('path');
     path.setAttribute('d',d);
@@ -161,7 +162,7 @@ async function load() {
     $('identity').textContent = 'CA-3-'+p.id+' · '+(ref.ActivityStatus[p.status] || 'Status '+p.status);
     $('projectname').textContent = p.title;
     const body = $('story'), t = totals(p,'');
-    body.replaceChildren(make('p',p.partner || 'No implementing partner named','byline'),
+    body.replaceChildren(make('p',namedPartner(p.partner) || 'No implementing partner named','byline'),
       make('p','All years · '+(t.commitments?exact(t.committed):'—')+' committed · '+(t.payments?exact(t.paid):'—')+' paid out, net','net'),
       make('h3','Transactions in Canadian dollars'));
     const table = make('table');
@@ -184,8 +185,25 @@ async function load() {
     }
     body.append(make('p','Source edition '+fmtDate(meta.edition)+' · Global Affairs Canada'),
       link('Open official project profile','https://w05.international.gc.ca/projectbrowser-banqueprojets/project-projet/details/'+encodeURIComponent(p.id)+'?Lang=eng'));
-    if (p.partner) body.append(make('br'),link('Search Grant Trail for '+p.partner+'','https://coolcode.ca/granttrail/#q='+encodeURIComponent(p.partner)),
-      make('small','Grant Trail searches separate federal award records. A name match may refer to different funding.'));
+    const partner = namedPartner(p.partner);
+    if (partner) {
+      const related = index.items.filter(item => item.partner===p.partner).length;
+      if (related>1) {
+        const button = make('button','See all '+commas(related)+' projects with this partner');
+        button.onclick = () => {
+          detail.close();
+          set({query:'partner:'+partner});
+          metric='paid'; regional=false;
+          render();
+          $('query').focus();
+        };
+        body.append(make('br'),button);
+      }
+      body.append(make('h3','Other funding records'));
+      for (const [label,url] of grantLinks(partner,config.grantTrail || []))
+        body.append(link(label,url),make('br'));
+      body.append(make('small','These searches use the partner name. Similar names can refer to a different organization or award.'));
+    }
     const share = make('button','Copy project link'), msg = make('p');
     msg.setAttribute('role','status');
     share.onclick = () => copy(msg,p.id);
@@ -209,7 +227,7 @@ async function load() {
       const b = make('button',undefined,'project'), main = make('span');
       const geo = place && place!=='shared' ? placeName(place) : placeName(p.codes[0]);
       const tag = geo+(p.codes.length>1?' + '+(p.codes.length-1)+' more':'');
-      main.append(make('strong',p.title),make('small',[tag,p.partner,p.id].filter(Boolean).join(' · ')));
+      main.append(make('strong',p.title),make('small',[tag,namedPartner(p.partner),p.id].filter(Boolean).join(' · ')));
       b.append(main);
       for (const [value,count,label] of [[r.paid,r.payments,'Paid out'],[r.committed,r.commitments,'Committed']]) {
         const cell = make('span', display(value,count));

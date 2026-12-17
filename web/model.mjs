@@ -34,11 +34,12 @@ export function totals(p, year) {
 }
 
 export function select(items, {year='', sector='', query='', place='', metric='paid'}={}) {
-  const words = clean(query).split(/\s+/);
+  const exact = query.startsWith('partner:') ? query.slice(8).trim() : '';
+  const words = clean(exact ? '' : query).split(/\s+/);
   const rows = [], amounts = new Map();
   let paid = 0, committed = 0, shared = 0, single = 0, regional = 0, singleCount = 0;
   for (const p of items) {
-    if ((sector && !p.groups.includes(sector)) || !words.every(w => p.text.includes(w))) continue;
+    if ((exact && namedPartner(p.partner)!==exact) || (sector && !p.groups.includes(sector)) || !words.every(w => p.text.includes(w))) continue;
     const t = totals(p,year);
     if (year && !t.payments && !t.commitments) continue;
     const k = p.key;
@@ -89,4 +90,20 @@ export function byYear(items, filters) {
     }
   }
   return [...buckets.values()].sort((a,b)=>b.year.localeCompare(a.year));
+}
+
+export function namedPartner(name) {
+  return name && clean(name) !== 'uncoded' ? name.trim() : '';
+}
+
+export function grantLinks(name, reviewed) {
+  const partner = namedPartner(name);
+  if (!partner) return [];
+  const links = [];
+  if (reviewed.includes(partner)) links.push(['Search Grant Trail for '+partner,
+    'https://coolcode.ca/granttrail/#q='+encodeURIComponent(partner)]);
+  const query = '"'+partner.replaceAll('"','').trim()+'"';
+  links.push(['Search federal grants for '+partner,
+    'https://search.open.canada.ca/grants/?search_text='+encodeURIComponent(query)]);
+  return links;
 }

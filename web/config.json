@@ -1,12 +1,47 @@
 {
   "examples": [
-    {"label": "Egypt · $1M in two payments", "query": "P002365004", "project": "P002365004"},
-    {"label": "Haiti", "place": "HT"},
-    {"label": "Ukraine", "place": "UA"},
-    {"label": "Clean water", "sector": "140"}
+    {
+      "label": "Egypt · $1M in two payments",
+      "query": "P002365004",
+      "project": "P002365004"
+    },
+    {
+      "label": "Haiti",
+      "place": "HT"
+    },
+    {
+      "label": "Ukraine",
+      "place": "UA"
+    },
+    {
+      "label": "Clean water",
+      "sector": "140"
+    }
   ],
   "rankLimit": 6,
   "pageSize": 15,
   "initialYear": "previous",
-  "mapBreaksCAD": [1000000, 10000000, 100000000]
+  "mapBreaksCAD": [
+    1000000,
+    10000000,
+    100000000
+  ],
+  "grantTrail": [
+    "Access Now",
+    "Brokenhead Ojibway Nation",
+    "Capilano University",
+    "Carleton University",
+    "Catalyste+",
+    "McGill University",
+    "McMaster University",
+    "Memorial University of Newfoundland",
+    "New Brunswick Community College",
+    "Right To Play International",
+    "Simon Fraser University",
+    "University of Victoria",
+    "University of Waterloo",
+    "Université Laval",
+    "World Wildlife Fund Canada",
+    "YUKON COLLEGE"
+  ]
 }

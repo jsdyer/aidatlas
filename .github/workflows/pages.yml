@@ -3,7 +3,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 5 * * 3'
   workflow_dispatch:
+    inputs:
+      refresh_data:
+        description: Collect and validate Canadian aid releases
+        type: boolean
+        default: false
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 jobs:
@@ -22,6 +34,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Collect Canadian aid releases
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
+        run: python3 scripts/refresh_data.py
       - name: Test the application
         run: node --test tests/*.test.mjs
       - name: Test the builder
@@ -60,14 +75,46 @@ jobs:
           path: dist/
           include-hidden-files: true
           retention-days: 7
+      - name: Save validated data for retention
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
+        uses: actions/upload-artifact@v7
+        with:
+          name: reviewed-data
+          path: web/data/
+          if-no-files-found: error
+          retention-days: 2
       - name: Package Pages site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.identity.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
+  retain:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: reviewed-data
+          path: web/data
+      - name: Retain the tested edition
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- web/data
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh Canadian aid releases'
+            git push origin HEAD:refs/heads/main
+          fi
+  deploy:
+    if: always() && !cancelled() && needs.build.result == 'success' && (needs.retain.result == 'success' || needs.retain.result == 'skipped') && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
+    needs: [build, retain]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

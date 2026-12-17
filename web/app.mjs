@@ -1,4 +1,4 @@
-import {grantLinks, namedPartner, indexProjects, byYear, areaName, groupName, purpose, select, totals, rowsCSV, undated} from './model.mjs';
+import {grantLinks, namedPartner, indexProjects, byYear, areaName, geography, groupName, purpose, select, totals, rowsCSV, undated} from './model.mjs';
 
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls) => {
@@ -31,7 +31,8 @@ async function load() {
   if (meta.schema !== 1 || projects.length !== meta.project_count || verify.paid !== meta.disbursements.cents ||
       verify.committed !== meta.commitments.cents || verify.rows.reduce((n,t)=>n+t.commitments+t.payments,0) !== meta.transaction_count)
     throw Error('Snapshot does not reconcile');
-  const placeName = code => areaName(code,ref);
+  const placeName = code => Object.hasOwn(ref.Country,code) || Object.hasOwn(ref.Region,code) ?
+    areaName(code,ref) : 'Unknown place';
   const fields = ['query','place','sector','year'];
   const current = String(Number(meta.edition.slice(0,4))-1);
   const defaults = {year:config.initialYear === 'previous' && index.years.includes(current) ? current : ''};
@@ -40,17 +41,25 @@ async function load() {
   function options(el, codes, label) {
     for (const c of codes.sort((a,b) => label(a).localeCompare(label(b)))) el.append(new Option(label(c),c));
   }
-  for (const [length,label] of [[2,'Countries and territories'],[3,'Regions and unspecified']]) {
+  for (const [kind,label] of [['country','Countries and territories'],['region','Regions and unspecified']]) {
     const group = Object.assign(make('optgroup'),{label});
-    options(group, [...index.places].filter(c => c.length===length), placeName);
+    options(group, [...index.places].filter(c => geography(c,ref)===kind), placeName);
     $('place').append(group);
   }
   options($('sector'),[...index.sectors],code => groupName(code,ref));
   for (const y of index.years) $('year').append(new Option(y+(meta.edition.startsWith(y)?' to date':''),y));
   const read = () => Object.fromEntries(fields.map(id => [id,$(id).value]));
+  const unavailable = code => code && code !== 'shared' && !index.places.has(code);
   function set(filters) {
+    // A saved code missing in this edition must never silently show the all-places total.
+    $('place').querySelector('option:disabled')?.remove();
+    if (unavailable(filters.place)) {
+      const option = new Option(placeName(filters.place)+' (unavailable)',filters.place);
+      option.disabled = true;
+      $('place').append(option);
+    }
     for (const id of fields) {
-      $(id).value = (filters[id] || '').slice(0,$(id).maxLength>0?$(id).maxLength:140);
+      $(id).value = id==='place' ? filters.place || '' : (filters[id] || '').slice(0,$(id).maxLength>0?$(id).maxLength:140);
       if ($(id).selectedIndex === -1) $(id).value = '';
     }
   }
@@ -137,7 +146,7 @@ async function load() {
     }
     $('ranktitle').textContent = regional ? 'Top regions' : 'Top countries';
     $('regions').textContent = regional ? 'Show countries' : 'Show regions';
-    const ranks = [...result.amounts].filter(([c])=>c.length===(regional?3:2)).sort((a,b)=>b[1]-a[1]);
+    const ranks = [...result.amounts].filter(([c])=>geography(c,ref)===(regional?'region':'country')).sort((a,b)=>b[1]-a[1]);
     $('expand').hidden = ranks.length<=config.rankLimit;
     $('expand').textContent = expanded ? 'Show top '+config.rankLimit : 'View all '+ranks.length;
     $('expand').setAttribute('aria-expanded',String(expanded));
@@ -219,8 +228,9 @@ async function load() {
     const subset = place && place !== 'shared';
     $('jump').textContent = n ? 'See '+commas(n)+(n===1?' project':' projects')+' ↓' : 'No projects';
     $('results').textContent = (n?commas(n):'No')+(n===1?' project':' projects')+(subset?' listing '+placeName(place):'')+' · '+(filters.year||'All years');
-    const extra = subset && n>result.singleCount ? commas(n-result.singleCount)+' also list other places. Their whole-project values are shown below and excluded from the headline. ' : '';
-    $('scope').textContent = n ? extra+'Whole projects in CAD, including adjustments. Choose a project to see every payment.' : 'Try all years or clear your filters.';
+    const extra = subset && n>result.singleCount ? commas(n-result.singleCount)+' also list other places. These projects appear below but are excluded from the headline. To match it in the CSV, filter “Counts toward selected total” to Yes. ' : '';
+    $('scope').textContent = unavailable(place) ? 'This place is unavailable in the current edition. Choose another place or clear your filters.' :
+      n ? extra+'Whole projects in CAD, including adjustments. Choose a project to see every payment.' : 'Try all years or clear your filters.';
     $('projects').replaceChildren();
     for (const r of result.rows.slice((page-1)*size,page*size)) {
       const {p} = r;
@@ -293,7 +303,7 @@ async function load() {
   $('clear').onclick = () => { set({}); metric='paid'; regional=false; render(); };
   $('share').onclick = () => copy($('shareStatus'));
   $('download').onclick = () => {
-    const csv = rowsCSV(result.rows,$('year').value,ref,meta.edition);
+    const csv = rowsCSV(result.rows,$('year').value,ref,meta.edition,$('place').value);
     const href = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
     const a = link('CSV',href);
     a.download = 'aid-atlas-'+($('year').value || 'all')+'.csv';

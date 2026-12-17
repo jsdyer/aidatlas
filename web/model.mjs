@@ -2,6 +2,13 @@
 export const undated = '1900-01-01';
 export const clean = s => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().trim();
 export const areaName = (c, ref) => ref.Country[c] || ref.Region[c] || c;
+// Region codes range from two to four digits. Use the publisher's lists, never code length.
+export function geography(code, ref) {
+  if (code === 'shared') return 'shared';
+  if (Object.hasOwn(ref.Country,code)) return 'country';
+  if (Object.hasOwn(ref.Region,code)) return 'region';
+  throw Error('Unrecognized recipient code: '+code);
+}
 export const groupName = (code, ref) => ref.SectorCategory[code.slice(0,3)] || 'Sector '+code;
 export const purpose = (code, ref) => ref.Sector[code] || groupName(code, ref);
 export const inYear = (day, year) => !year || (day !== undated && day.slice(0,4) === year);
@@ -17,7 +24,8 @@ export function indexProjects(projects, ref) {
     const text = clean(['CA-3-'+p.id, p.title, p.partner, ...codes.map(c => areaName(c,ref)),
       ...p.sectors.map(([c]) => c+' '+purpose(c,ref)+' '+groupName(c,ref))].join(' '));
     // Keep every listed geography including rounded zero shares. Never distribute a transaction by project weights.
-    return {...p, codes, groups, text, key:codes.length === 1 ? codes[0] : 'shared'};
+    const key = codes.length === 1 ? codes[0] : 'shared';
+    return {...p, codes, groups, text, key, geography:geography(key,ref)};
   });
   return {items, places, sectors, years:[...years].sort().reverse()};
 }
@@ -50,7 +58,7 @@ export function select(items, {year='', sector='', query='', place='', metric='p
     paid += t.paid;
     committed += t.committed;
     if (k === 'shared') shared += t[metric];
-    else if (k.length === 2) single += t[metric];
+    else if (p.geography === 'country') single += t[metric];
     else regional += t[metric];
     if (k !== 'shared') singleCount++;
     rows.push({p,...t});
@@ -61,17 +69,20 @@ export function select(items, {year='', sector='', query='', place='', metric='p
   return {rows, amounts, paid, committed, shared, single, regional, singleCount};
 }
 
-export function rowsCSV(rows, year, ref, edition) {
+export function rowsCSV(rows, year, ref, edition, place='') {
   const quote = value => {
     let text = String(value);
     if (typeof value === 'string' && /^\s*[=+\-@\t\r]/.test(text)) text = "'"+text;
     return '"' + text.replaceAll('"','""') + '"';
   };
+  const selection = !place ? 'All places' : place === 'shared' ? 'Multiple places' : areaName(place,ref);
   const csv = [['GAC edition','Calendar year','IATI ID','Project','Implementing partner',
-    'All listed places','All purpose codes','Project commitments CAD','Net project disbursements CAD']];
+    'All listed places','All purpose codes','Project commitments CAD','Net project disbursements CAD',
+    'Place filter','Counts toward selected total']];
   for (const r of rows) csv.push([edition,year || 'All incl. undated','CA-3-'+r.p.id,r.p.title,r.p.partner,
     r.p.codes.map(c => areaName(c,ref)).join(' | '), r.p.sectors.map(([c]) => c).join(' | '),
-    r.commitments ? r.committed/100 : '', r.payments ? r.paid/100 : '']);
+    r.commitments ? r.committed/100 : '', r.payments ? r.paid/100 : '',
+    selection, !place || place === r.p.key ? 'Yes' : 'No']);
   return csv.map(row => row.map(quote).join(',')).join('\r\n')+'\r\n';
 }
 

@@ -1,6 +1,9 @@
 """End-to-end checks with all external requests blocked."""
+import csv
+from decimal import Decimal
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import shutil
@@ -14,6 +17,47 @@ ROOT = Path(__file__).resolve().parents[1]
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def check_regions(page):
+    # Reproduce geography coverage and sums without the browser's indexing functions.
+    projects = json.loads((ROOT/'dist/data/projects.json').read_text())
+    labels = json.loads((ROOT/'dist/reference.json').read_text())['Region']
+    listed = {code for p in projects for code, _ in p['areas'] if code in labels}
+    options = page.locator('#place optgroup[label="Regions and unspecified"] option')
+    assert set(options.evaluate_all('els => els.map(el => el.value)')) == listed
+    assert {'89','1031'} <= listed  # Europe and Caribbean
+    page.locator('#clear').click()
+    page.locator('#regions').click()
+    if page.locator('#expand').is_visible():
+        page.locator('#expand').click()
+    ranked = {labels[p['areas'][0][0]] for p in projects if len(p['areas']) == 1
+              and p['areas'][0][0] in labels and any(kind == 3 for _,kind,_ in p['tx'])}
+    assert set(page.locator('#ranks button span').all_text_contents()) == ranked
+    page.locator('#ranks button').filter(has_text=labels['1031']).click()
+    expect(page.locator('#place')).to_have_value('1031')
+    page.locator('#year').select_option('2025')
+    exclusive = {p['id'] for p in projects if p['areas'] == [['1031',10000]]}
+    cents = sum(n for p in projects if p['id'] in exclusive for dt,kind,n in p['tx']
+                if dt.startswith('2025-') and kind == 3)
+    expect(page.locator('#summary')).to_have_attribute('title',f'${cents/100:,.2f}')
+    with page.expect_download() as download:
+        page.locator('#download').click()
+    with download.value.path().open(encoding='utf-8-sig', newline='') as data:
+        rows = list(csv.DictReader(data))
+    assert {row['Place filter'] for row in rows} == {labels['1031']}
+    assert {row['Counts toward selected total'] for row in rows} == {'Yes','No'}
+    assert len({row['IATI ID'] for row in rows}) == len(rows)
+    counted = [row for row in rows if row['Counts toward selected total'] == 'Yes']
+    assert all(row['IATI ID'][5:] in exclusive for row in counted)
+    assert sum(Decimal(row['Net project disbursements CAD'] or '0')*100 for row in counted) == cents
+    page.goto(page.url.split('#')[0]+'#place=missing&year=2025')
+    expect(page.locator('#summary')).to_contain_text('No payments recorded')
+    expect(page.locator('#scope')).to_contain_text('unavailable in the current edition')
+    expect(page.locator('#download')).to_be_disabled()
+    page.locator('#clear').click()
+    expect(page.locator('#place')).to_have_value('')
+    expect(page.locator('#download')).to_be_enabled()
 
 
 def main():
@@ -55,7 +99,8 @@ def main():
                 page.locator('#regions').click()
                 expect(page.locator('#ranktitle')).to_have_text('Top regions')
                 page.locator('#ranks button').first.click()
-                assert len(page.locator('#place').input_value()) == 3
+                assert page.locator('#place').input_value().isdigit()
+                check_regions(page)
                 page.locator('#clear').click()
                 page.locator('#committed').click()
                 expect(page.locator('#summary')).to_contain_text('committed')
@@ -78,6 +123,14 @@ def main():
                 expect(page.locator('#workspace')).to_be_visible()
                 page.screenshot(path=screenshots/'mobile.png')
                 assert page.locator('#summary').bounding_box()['y'] < 760
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.locator('#year').select_option('2025')
+                page.locator('#query').fill('P010384001')
+                page.locator('#place').select_option('JM')
+                expect(page.locator('#summary')).to_contain_text('No payments recorded for this place alone')
+                expect(page.locator('#results')).to_contain_text('1 project listing Jamaica')
+                page.locator('#place').select_option('shared')
+                expect(page.locator('#summary')).to_have_attribute('title','$2,000,000.00')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.locator('#examples button').filter(has_text='Egypt').first.click()
                 expect(page.locator('#detail')).to_be_visible()

@@ -1,64 +1,64 @@
 {
   "schema": 1,
-  "checked_at": "2026-12-17T08:10:10+00:00",
-  "edition": "2026-12-16",
-  "project_count": 8927,
-  "transaction_count": 48134,
+  "checked_at": "2026-12-17T21:58:14+00:00",
+  "edition": "2026-12-17",
+  "project_count": 8928,
+  "transaction_count": 48149,
   "sources": [
     {
       "name": "gac-amc-4a",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_4a.xml",
-      "sha1": "19f8b0b60b85d49a67fa16c166f2193fdafbd2bf",
+      "sha1": "a2ba26a27779391080b790cf1a97cd9ee742ab69",
       "count": 1255,
       "transactions": 6773
     },
     {
       "name": "gac-amc-4b",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_4b.xml",
-      "sha1": "10de334e0dc99870dc7f5d1842b000a948cfb251",
-      "count": 1263,
-      "transactions": 6815
+      "sha1": "8043a6e994f2cdcd57362ae0af69ceb1d3e274f8",
+      "count": 1265,
+      "transactions": 6818
     },
     {
       "name": "gac-amc-act_2",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_2.xml",
-      "sha1": "627da104d28fdc8739606315a7f08bb2a26378a1",
-      "count": 1703,
-      "transactions": 9382
+      "sha1": "36cfa26cf218e4d5a0e996ce984872fe50c197cc",
+      "count": 1704,
+      "transactions": 9396
     },
     {
       "name": "gac-amc-act_3",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_3.xml",
-      "sha1": "d4076e1a366c1d9e8d93a0a98197f191a6c1d083",
-      "count": 533,
-      "transactions": 2709
+      "sha1": "8b495a270d051e56ab83e99db6ecf813f6f1ee63",
+      "count": 531,
+      "transactions": 2707
     },
     {
       "name": "gac-amc-act_4",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_4.xml",
-      "sha1": "b50c94db2a11954d448a7e36670dae5c85bea0b1",
+      "sha1": "2002cdd594d69056f4db09f18128fb366a6823a2",
       "count": 1136,
       "transactions": 6579
     },
     {
       "name": "gac-amc-act_4c",
       "source": "https://w05.international.gc.ca/projectbrowser-banqueprojets/iita-iati/dfatd-maecd_activit_status_4c.xml",
-      "sha1": "59bcc571d31c859f6222b451e0e53b48c0e6efda",
+      "sha1": "534623c124b25ac97a5a52ce6e5ba17493c5ef5d",
       "count": 3037,
       "transactions": 15876
     }
   ],
   "missing_partner": 557,
   "undated": 59,
-  "sha256": "acad3c779591f455161192dbbdaed1f4d59ef489f13128ce479e6c5eae8d8675",
+  "sha256": "b290d2f8ca0fdb348a1199ad990899332fbad4ec15cc3e7c34088d506ff4e6ce",
   "commitments": {
-    "count": 8973,
-    "cents": 7682008581358,
+    "count": 8974,
+    "cents": 7682049891670,
     "negative": 0
   },
   "disbursements": {
-    "count": 39161,
-    "cents": 6488012523392,
-    "negative": 2039
+    "count": 39175,
+    "cents": 6488718362767,
+    "negative": 2040
   }
 }

@@ -67,6 +67,20 @@ class Integrity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Missing or unexpected'):
             aid.select_files({'datasets':[]},aid.CONFIG)
 
+    def test_same_day_repeats_survive_mixed_recipients_and_reordering(self):
+        activity = ET.fromstring(XML.replace('code="998"', 'code="1031"'))[0]
+        payment = ET.tostring(activity.find('transaction'), encoding='unicode').replace('-123.04', '345.67')
+        activity.extend([ET.fromstring(payment), ET.fromstring(payment)])
+        project = aid.project(activity)
+        self.assertEqual(project['areas'], [['1031',7500],['PE',2500]])
+        self.assertEqual(project['tx'], [['2026-01-31',3,n] for n in (-12304,34567,34567)])
+        activity[:] = reversed(list(activity))
+        self.assertEqual(aid.project(activity), project)
+        # Counts and net amount alone cannot catch offsetting edits to repeated payments.
+        changed = {**project, 'tx':[['2026-01-31',3,n] for n in (-12304,34566,34568)]}
+        with self.assertRaisesRegex(ValueError, 'Unexpected turnover'):
+            aid.validate([changed], {**aid.CONFIG,'minimumProjects':1,'minimumTransactions':1}, [project])
+
     def test_id_and_history(self):
         cfg = {**aid.CONFIG,'minimumProjects':1,'minimumTransactions':1}
         p = aid.project(ET.fromstring(XML)[0])

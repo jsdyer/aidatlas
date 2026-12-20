@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      coverage_failed: ${{ steps.datastore.outputs.failed }}
       publish: ${{ steps.identity.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +35,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Check IATI Datastore coverage
+        id: datastore
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          IATI_API_KEY: ${{ secrets.IATI_API_KEY }}
+        run: python3 scripts/datastore.py
       - name: Collect Canadian aid releases
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
         run: python3 scripts/refresh_data.py
@@ -76,7 +83,7 @@ jobs:
           include-hidden-files: true
           retention-days: 7
       - name: Save validated data for retention
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: reviewed-data
@@ -89,7 +96,7 @@ jobs:
         with:
           path: dist
   retain:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data))
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -109,7 +116,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- web/data
           if ! git diff --cached --quiet; then
-            git commit -m 'Refresh Canadian aid releases'
+            git commit -m 'Retain verified Canadian aid data and IATI coverage check'
             git push origin HEAD:refs/heads/main
           fi
   deploy:
@@ -129,3 +136,15 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: publish
+
+  coverage-health:
+    needs: [build, deploy]
+    if: always() && !cancelled() && needs.build.outputs.coverage_failed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Flag unsuccessful IATI Datastore check
+        run: |
+          echo "::error::IATI Datastore check failed. Review https://coolcode.ca/aidatlas/api-health.json"
+          exit 1

@@ -60,6 +60,49 @@ def check_regions(page):
     expect(page.locator('#download')).to_be_enabled()
 
 
+def check_coverage(page,url):
+    from datetime import datetime, timezone, timedelta
+    from collections import Counter
+    projects = json.loads((ROOT/'dist/data/projects.json').read_bytes())
+    counts = Counter(code for p in projects for code in set(k for k,_ in p['areas'] if k.isalpha()))
+    now=datetime.now(timezone.utc).replace(microsecond=0)
+    at=(now-timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    doc={'status':'ok','checkedAt':at,'sample':{'total':len(projects),'countries':counts,'checkedAt':at}}
+    page.route('**/data/coverage.json',lambda r:r.fulfill(json=doc))
+    page.goto(url+'#coverage')
+    expect(page.locator('#country-board')).to_be_visible()
+    expect(page.locator('#file-count')).to_have_text(f'{len(projects):,}')
+    expect(page.locator('#checkState')).to_be_hidden()
+    page.select_option('#coverage-mode','gaps')
+    expect(page.locator('#coverage-gap')).to_have_text('All reported counts agree.')
+    expect(page.locator('#inspect-country')).to_be_hidden()
+    counts['EG']+=1
+    doc.update(status='rejected',checkedAt=now.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    page.reload()
+    expect(page.locator('#checkState')).to_contain_text('Showing the previous')
+    page.select_option('#coverage-mode','gaps')
+    expect(page.locator('#coverage-place')).to_have_value('EG')
+    expect(page.locator('#coverage-gap')).to_contain_text('1 more activity.')
+    expect(page.locator('#file-count')).to_have_text(f"{counts['EG']-1:,}")
+    expect(page.locator('#index-count')).to_have_text(f"{counts['EG']:,}")
+    for width in [320,1280]:
+        page.set_viewport_size({'width':width,'height':820})
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('#inspect-country')
+    expect(page.locator('#year')).to_have_value('')
+    expect(page.locator('#place')).to_have_value('EG')
+    expect(page.locator('#results')).to_contain_text(f"{counts['EG']-1:,} project")
+    doc['sample']=None
+    page.reload()
+    expect(page.locator('#checkState')).to_contain_text('No previous comparison')
+    expect(page.locator('#workspace')).to_be_visible()
+    doc.clear()
+    page.reload()
+    expect(page.locator('#checkState')).to_contain_text('unavailable')
+    expect(page.locator('#workspace')).to_be_visible()
+    page.unroute('**/data/coverage.json')
+
+
 def main():
     screenshots = ROOT / 'browser-checks'
     screenshots.mkdir(exist_ok=True)
@@ -156,6 +199,7 @@ def main():
                 for width in [320, 740, 980]:
                     page.set_viewport_size({'width':width,'height':800})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+                check_coverage(page,url)
                 assert not errors and not outbound,(errors,outbound)
                 page.route('**/data/projects.json',lambda route: route.fulfill(json=[]))
                 page.reload()

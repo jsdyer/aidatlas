@@ -107,6 +107,8 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix="coolcode-tool-") as temporary:
         stage = Path(temporary) / "site"
         shutil.copytree(web, stage)
+        from datastore import health
+        (stage / 'api-health.json').write_text(json.dumps(health(stage/'data/coverage.json'))+'\n')
         index = stage / "index.html"
         page = index.read_text(encoding="utf-8")
         common = read_common_pages(root)

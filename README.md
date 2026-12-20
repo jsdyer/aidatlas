@@ -6,6 +6,7 @@ Explore Global Affairs Canada’s international development projects. Compare pa
 
 <!-- coolcode:guide -->
 Try the Egypt example to see how one commitment in 2024 became two payments in 2025. Choose a country for projects that list it, then open the yearly comparison or download the filtered CSV. Country totals include only projects listing that country alone. Shared projects appear separately so a payment never counts in full for several places.
+Choose Check IATI coverage to compare activity counts for a country across all years, then open the projects behind the Aid Atlas count.
 <!-- /coolcode:guide -->
 
 ## Reading the results
@@ -30,6 +31,20 @@ Contains information licensed under the [Open Government Licence – Canada](htt
 The collector checks the publisher, exact archive set, expected XML member, IATI hash, schema, publication dates, geography and purpose shares, unique activity IDs, and signed CAD amounts. It compares year and transaction type counts with the prior edition, and also compares the full multiset of activity ID, transaction date, type and amount. The source can report several entries with identical dates and amounts without individual transaction IDs. The import preserves each occurrence. This checks fidelity to the published rows, without assuming each row proves a distinct transfer. Prior dates moving backwards, missing history, excess turnover and stale online editions stop publication for review. The browser checks the transaction count and both signed totals before showing results. Tests independently regroup both measures by calendar year and recipient, check the full regional list and reconcile an exported regional total to the underlying ledger.
 
 The project array stores each permanent ID without the common CA-3 prefix, English title, partner, status, place and purpose shares in basis points, and transaction triples of date, type and signed CAD cents. Type 2 identifies outgoing commitments and type 3 identifies disbursements. The repository’s Git history retains previously accepted editions.
+
+## Comparing publication coverage
+
+[Check IATI coverage](https://coolcode.ca/aidatlas/#coverage) compares the six dated Canadian files with the [IATI Datastore v3 activity index](https://iatistandard.org/en/iati-tools-and-resources/iati-datastore/how-to-use-the-datastore-api/). Pick any country or territory, or select **Different counts** to isolate differences. **See projects for all years** clears the map filters and opens matching local projects. The comparison uses all activity dates regardless of the map's transaction year, purpose and search.
+
+A single Datastore query filters the reporting organisation to `CA-3` and requests a facet on `recipient_country_code`. It requests the reporter field for one result to confirm the query scope. The retained fields are only the total indexed activity count, positive country counts, a UTC check time and a check status. No activity details, transactions or names are imported from this query. The Canadian file edition date and the time when CoolCode checked the Datastore have different meanings. Either source may update first. Publication scope and validation can also differ. Equal counts cannot prove that the underlying IDs match.
+
+The national total includes regional activities. A country counts each activity listing that code once, including multi-country activities and rounded zero shares. Each can contribute to more than one country. Never add country counts together. A country absent from a valid, complete positive count list has a zero count in that source. A failed lookup provides no new counts.
+
+### Running the Datastore check
+
+Set `IATI_API_KEY` as an Actions repository secret using the Datastore subscription in the [IATI API Gateway](https://iatistandard.org/en/iati-tools-and-resources/api-gateway/). The main workflow checks it on Wednesday, trusted pushes to main and manual runs. Leave **refresh_data** clear for a Datastore-only check. The browser reads only the saved [coverage report](https://coolcode.ca/aidatlas/data/coverage.json). Searches and country selections stay in the tab.
+
+The collector rejects partial results, inconsistent totals, duplicate or invalid country codes, an unconfirmed reporter, a full facet limit, totals below `minimumProjects` in `sources.json` and declines over 10% in activities or listed countries from the last accepted check. Review changes to the publisher and [API contract](https://iatistandard.org/documents/10574/IATI_Datastore_version_3_API_Contract.pdf) before adjusting those thresholds in `scripts/datastore.py`. The public [API check](https://coolcode.ca/aidatlas/api-health.json) reports access, limits, availability and validation separately. When a Datastore check fails, the workflow retains the prior counts with their original time, publishes the warning after tests and flags the run. A failed bulk import or a failed build still prevents deployment.
 
 ## Expand or customize
 

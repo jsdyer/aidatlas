@@ -12,7 +12,11 @@
     "humanitarian aid",
     "country",
     "payments",
-    "map"
+    "map",
+    "IATI Datastore",
+    "CA-3",
+    "activity counts",
+    "aid coverage"
   ],
   "icon": "map",
   "url": "/aidatlas/",
@@ -21,8 +25,8 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "Global Affairs Canada publishes project commitments and disbursements through the International Aid Transparency Initiative.",
-    "cadence": "Weekly",
+    "detail": "Compare Global Affairs Canada commitments and payments in its IATI files, then check activity counts by country against the IATI Datastore.",
+    "cadence": "Weekly Canadian files and IATI Datastore checks. The Datastore also runs on manual checks and updates to main.",
     "probes": [
       {
         "label": "Canadian aid projects checked",
@@ -36,7 +40,7 @@
           ],
           "unit": "IATI activities"
         },
-        "count": 8927,
+        "count": 8928,
         "value": "2026-12-17"
       }
     ]

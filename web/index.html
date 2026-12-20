@@ -31,7 +31,7 @@
         <label>Calendar year<select id="year"><option value="">All years</option></select></label>
         <button id="clear">Clear all</button>
       </div>
-      <div class="shortcuts"><div id="examples">Try</div><a id="jump" href="#report">See projects ↓</a></div>
+      <div class="shortcuts"><div id="examples">Try</div><a href="#coverage" id="compare-link">Check IATI coverage</a><a id="jump" href="#report">See projects ↓</a></div>
       <section id="chart" aria-label="Canadian aid by place">
         <div class="topline">
           <div><p id="kicker"></p><h2 id="summary"></h2><p id="split"></p></div>
@@ -61,6 +61,33 @@
           <thead><tr><th>Calendar year</th><th>Paid out, net</th><th>Committed</th></tr></thead>
           <tbody id="years"></tbody>
         </table></div>
+      </details>
+      <details id="coverage">
+        <summary>Compare activity counts with the IATI Datastore</summary>
+        <p>How many Global Affairs Canada activities appear in each source? This comparison covers all years and ignores the map filters.</p>
+        <p id="checkState" role="status">Reading the latest coverage check…</p>
+        <div id="country-board" hidden>
+          <div class="coverage-tools">
+            <label>Country or territory<select id="coverage-place"></select></label>
+            <label>Show<select id="coverage-mode">
+              <option value="all">All entries</option>
+              <option value="gaps">Different counts</option>
+            </select></label>
+          </div>
+          <div id="comparison" aria-live="polite">
+            <div id="coverage-totals">
+              <div><small>Aid Atlas files</small><strong id="file-count"></strong><small id="file-day"></small></div>
+              <div><small>IATI Datastore</small><strong id="index-count"></strong><small id="index-day"></small></div>
+            </div>
+            <p id="coverage-gap"></p>
+          </div>
+          <button id="inspect-country">See projects for all years ↓</button>
+          <p id="coverage-scope"></p>
+          <p>Each country includes every activity that names it, even if several countries share the activity. The overall total counts activities once and includes regional entries. Country counts cannot be added together.</p>
+          <p>Publication timing, validation and coverage can differ. Equal totals do not establish that both sources contain the same projects. A difference alone cannot establish that an activity is missing.</p>
+          <p><a href="./data/coverage.json">Download coverage counts (JSON)</a></p>
+        </div>
+        <p>Source · <a href="https://iatistandard.org/en/iati-tools-and-resources/iati-datastore/how-to-use-the-datastore-api/">IATI Datastore v3</a> · Reporter CA-3 · <a href="./data/manifest.json">Global Affairs Canada files</a></p>
       </details>
       <div id="report" tabindex="-1">
         <div class="apart">

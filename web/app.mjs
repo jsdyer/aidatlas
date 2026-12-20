@@ -1,3 +1,4 @@
+import {compareCoverage} from './coverage.mjs';
 import {grantLinks, namedPartner, indexProjects, byYear, areaName, geography, groupName, purpose, select, totals, rowsCSV, undated} from './model.mjs';
 
 const $ = id => document.getElementById(id);
@@ -318,6 +319,11 @@ async function load() {
   }
   function restore(event) {
     const params = new URLSearchParams(location.hash.slice(1));
+    if (location.hash==='#coverage') {
+      $('coverage').open = true;
+      requestAnimationFrame(()=>$('coverage').scrollIntoView());
+      if (event) return;
+    }
     if (event && ['#main','#report'].includes(location.hash)) return;
     if ($('detail').open) $('detail').close();
     metric = params.get('metric') === 'committed' ? 'committed' : 'paid';
@@ -344,6 +350,61 @@ async function load() {
       $('report').scrollIntoView();
     }
   };
+  async function coverage() {
+    if (!$('coverage').open) return;
+    $('coverage').removeEventListener('toggle',coverage);
+    const state = $('checkState');
+    try {
+      const report = await get('data/coverage.json');
+      const {rows,warning} = compareCoverage(report,index.items,ref);
+      state.textContent = warning;
+      state.hidden = !warning;
+      if (!rows.length) return;
+      const country = $('coverage-place');
+      const countries = rows.filter(r=>r.code);
+      const gaps = countries.filter(r=>r.files!==r.datastore);
+      $('coverage-scope').textContent = commas(gaps.length)+' of '+commas(countries.length)+
+        ' countries and territories have different counts. Choosing “See projects” clears the map filters and opens the matching Aid Atlas activities.';
+      $('file-day').textContent = 'Edition '+fmtDate(meta.edition);
+      $('index-day').textContent = 'Checked '+fmtDate(report.sample.checkedAt)+' UTC';
+      const show = () => {
+        const row = !country.disabled && rows.find(r=>r.code===country.value);
+        $('coverage-totals').hidden = !row;
+        $('inspect-country').hidden = !row?.files;
+        if (!row) {
+          $('coverage-gap').textContent = 'All reported counts agree.';
+          return;
+        }
+        $('file-count').textContent = commas(row.files);
+        $('index-count').textContent = commas(row.datastore);
+        const delta = row.datastore-row.files;
+        $('coverage-gap').textContent = !delta ? 'Same activity count in both sources.' :
+          'The Datastore lists '+commas(Math.abs(delta))+(delta>0?' more':' fewer')+
+          (Math.abs(delta)===1?' activity.':' activities.');
+        $('inspect-country').onclick = () => {
+          set({place:row.code});
+          metric='paid'; regional=false; render();
+          $('report').focus({preventScroll:true});
+          $('report').scrollIntoView();
+        };
+      };
+      const choose = selected => {
+        const visible = $('coverage-mode').value==='gaps' ? rows.filter(r=>r.files!==r.datastore) : rows;
+        country.replaceChildren(...visible.map(r=>new Option(r.label,r.code)));
+        country.disabled = !visible.length;
+        if (visible.some(r=>r.code===selected)) country.value = selected;
+        show();
+      };
+      country.onchange = show;
+      $('coverage-mode').onchange = ()=>choose(country.value);
+      choose($('place').value);
+      $('country-board').hidden = false;
+    } catch {
+      state.hidden = false;
+      state.textContent = 'The Datastore comparison is unavailable. The project index and transaction totals use the saved Canadian files.';
+    }
+  }
+  $('coverage').addEventListener('toggle', coverage);
   restore();
   window.addEventListener('hashchange',restore);
 }

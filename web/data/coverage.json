@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "checkedAt": "2026-12-23T07:20:46Z",
+  "checkedAt": "2026-12-23T12:23:17Z",
   "sample": {
     "total": 8934,
     "countries": {
@@ -200,6 +200,6 @@
       "ZM": 128,
       "ZW": 123
     },
-    "checkedAt": "2026-12-23T07:20:46Z"
+    "checkedAt": "2026-12-23T12:23:17Z"
   }
 }
